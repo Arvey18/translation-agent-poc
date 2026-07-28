@@ -1,4 +1,1 @@
-from .git_diff import BranchDiffAnalyzeInput, analyze_branch_diff
-
-__all__ = ["BranchDiffAnalyzeInput", "analyze_branch_diff"]
-
+"""Tools for branch_analyser_agent (translation-domain analysis, not git mechanics)."""

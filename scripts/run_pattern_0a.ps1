@@ -5,8 +5,8 @@ Set-Location $root
 
 $venvPython = Join-Path $root ".venv\Scripts\python.exe"
 if (Test-Path $venvPython) {
-    & $venvPython ".\src\github_agent\runner.py"
+    & $venvPython ".\src\runner.py"
     exit $LASTEXITCODE
 }
 
-python ".\src\github_agent\runner.py"
+python ".\src\runner.py"

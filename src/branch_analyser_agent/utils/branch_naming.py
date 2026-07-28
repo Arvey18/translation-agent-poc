@@ -11,6 +11,9 @@ def _slugify(value: str) -> str:
 
 
 def format_feature_branch(scenario: str, scope: str, now: datetime | None = None) -> str:
-    """Format branch as ai-translations/<yyyyMMdd-HHmm>-<scenario>-<scope>."""
+    """Format branch as ai-translations/<yyyyMMdd-HHmmss>-<scenario>-<scope>.
+
+    Second precision (not minute) so two runs starting in the same minute don't collide.
+    """
     dt = now or datetime.now()
-    return f"ai-translations/{dt.strftime('%Y%m%d-%H%M')}-{_slugify(scenario)}-{_slugify(scope)}"
+    return f"ai-translations/{dt.strftime('%Y%m%d-%H%M%S')}-{_slugify(scenario)}-{_slugify(scope)}"
