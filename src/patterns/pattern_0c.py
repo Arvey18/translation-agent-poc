@@ -11,21 +11,7 @@ from github_agent.tools.git_pr import git_create_pr
 from github_agent.tools.git_push import git_push
 from github_agent.tools.git_status import git_status
 from github_agent.utils.git_common import build_git_auth, resolve_repo_for_gh
-
-
-def _generate_pr_body(changed_file_count: int, changed_files_sample: list[str]) -> str:
-    sample_lines = "\n".join([f"- {f}" for f in changed_files_sample]) if changed_files_sample else "- none"
-    remaining = max(0, changed_file_count - len(changed_files_sample))
-    remaining_line = f"\n- ...and {remaining} more file(s)" if remaining else ""
-    return (
-        "## Summary\n"
-        "- automated translation update\n"
-        f"- files changed: {changed_file_count}\n\n"
-        "## Changed files (sample)\n"
-        f"{sample_lines}{remaining_line}\n\n"
-        "## Validation\n"
-        "- Pattern 0C automation executed"
-    )
+from translator_agent.tools.generate_pr_body import render_pr_body as _generate_pr_body
 
 
 def _manual_pr_curl(repo_for_gh: str, base_branch: str, feature_branch: str, pr_title: str, pr_body: str) -> str:
@@ -117,7 +103,13 @@ def run_pattern_0c(
 
     resolved_commit_message = commit_message or f"chore(translations): {scenario} - {scope}"
     resolved_pr_title = pr_title or f"Translations: {scenario} ({scope})"
-    generated_pr_body = pr_body or _generate_pr_body(status["changed_file_count"], status["changed_files_sample"])
+    generated_pr_body = pr_body or _generate_pr_body(
+        scenario=scenario,
+        scope=scope,
+        new_key_count=analysis.get("new_key_count", 0),
+        changed_file_count=status["changed_file_count"],
+        content_note="Pattern 0C smoke test - placeholder marker content only, not real translations.",
+    )
 
     pr_url = None
     executed_actions: list[str] = [f"write marker ({marker_file})", "git status"]

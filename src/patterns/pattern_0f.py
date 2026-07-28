@@ -10,8 +10,9 @@ from github_agent.tools.git_pr import git_create_pr
 from github_agent.tools.git_push import git_push
 from github_agent.tools.git_status import git_status
 from github_agent.utils.git_common import build_git_auth, resolve_repo_for_gh
-from patterns.pattern_0c import _generate_pr_body, _recovery_instructions
+from patterns.pattern_0c import _recovery_instructions
 from patterns.pattern_0e import generate_and_write_translations
+from translator_agent.tools.generate_pr_body import generate_pr_body
 
 
 def run_pattern_0f(
@@ -70,7 +71,13 @@ def run_pattern_0f(
 
     resolved_commit_message = commit_message or f"chore(translations): {scenario} - {scope}"
     resolved_pr_title = pr_title or f"Translations: {scenario} ({scope})"
-    generated_pr_body = pr_body or _generate_pr_body(status["changed_file_count"], status["changed_files_sample"])
+    generated_pr_body = pr_body or generate_pr_body(
+        local_repo_path=local_repo_path,
+        scenario=scenario,
+        scope=scope,
+        new_keys_by_file=analysis.get("new_keys_by_file", {}),
+        content_note="Real translated content, delivered automatically by Pattern 0F.",
+    )
 
     pr_url = None
     executed_actions: list[str] = [f"write {written_file_count} locale file(s)", "git status"]

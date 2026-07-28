@@ -63,13 +63,14 @@ Run via `run_pattern_0c.ps1` (analysis + marker delivery) or `run_pattern_0d.ps1
 
 ### Translator Agent (`src/translator_agent/`)
 
-Own package, separate credential from everything else (`GITHUB_MODELS_TOKEN`, via GitHub Models - not Gemini). Three tools:
+Own package, separate credential from everything else (`GITHUB_MODELS_TOKEN`, via GitHub Models - not Gemini). Four tools:
 
 - `translate_keys` - AI-generated translations for real locales (46, matching the actual locale files used in the real repo). Read-only: returns `{locale: {key: value}}`.
 - `generate_la_values` - deterministic, no AI: `la` is a test locale where every value equals its own key. Never goes through `translate_keys`.
-- `write_json_keys` - writes translated key/value pairs into a component's existing per-locale JSON file. Moved here from Git Agent - producing/placing translated content is Translator Agent's domain, not git mechanics.
+- `write_json_keys` - writes translated key/value pairs into a component's existing per-locale JSON file. Moved here from Git Agent - producing/placing translated content is Translator Agent's domain, not git mechanics. Auto-detects and preserves the source file's own indent width, trailing newline, and forward-slash escaping style (found live: a hardcoded `indent=2` was reformatting entire 4-space-indented files over a single key change, turning a one-line diff into a few-hundred-line one) - the only lines that should ever change are the ones actually touched.
+- `generate_pr_body` - builds the PR body: a scenario/scope summary plus a complete Key/Locale/Value table for every locale actually translated, not a sample. Reads each value straight back off disk (locales discovered dynamically from whatever `*.json` files exist next to the source `en.json`, not a hardcoded list) rather than taking translated content as a parameter - avoids an LLM caller having to reconstruct a large nested structure by hand, and guarantees the PR body can never drift from what was actually written. Pattern 0F calls this exact same function directly (not just a shared formatter) - one place controls the PR body's content and look for both the deterministic pattern layer and the real ADK flow. Pattern 0C (no real translated content, just a marker) calls the lower-level `render_pr_body` instead, which this function itself uses internally to turn what it reads into markdown.
 
-In the real ADK flow, delegates to `git_agent` once writing succeeds (see "Real ADK agent-to-agent delegation" above). Run standalone via `adk run translator_agent`.
+In the real ADK flow, calls `generate_pr_body` after writing succeeds, then delegates to `git_agent` (passing the generated body along to use for the PR) - see "Real ADK agent-to-agent delegation" above. Run standalone via `adk run translator_agent`.
 
 **Known limitation, found live**: very low-resource locales (`mh` Marshallese, `ki` Kikuyu observed so far) sometimes come back with the English text unchanged instead of an actual translation, with no error or flag - the model just doesn't have enough training data for that language. Nothing currently detects or surfaces this.
 
@@ -154,7 +155,7 @@ powershell -ExecutionPolicy Bypass -File ./scripts/run_pattern_0c.ps1
 
 Pattern 0C runs the real analyser itself (`ANALYZE_SOURCE_BRANCH`/`ANALYZE_TARGET_BRANCH`, `test`/`dev` by default) - if no scenario is confirmed, it stops with a message and creates nothing.
 If a branch was created, it writes a marker file, commits, pushes, and creates a PR automatically, with title/commit message built from the real detected scenario/scope unless `PR_TITLE`/`COMMIT_MESSAGE` are set.
-If `PR_BODY` is empty, 0C auto-generates a description from changed files.
+If `PR_BODY` is empty, 0C/0F auto-generate a description showing the scenario/scope and (0F only - 0C has no real content to show, just the marker) a complete key/locale/value table covering every locale that was actually translated, not a sample.
 PR creation goes straight to the GitHub REST API using `GITHUB_TOKEN` - **no `gh` CLI required, nothing extra to install anywhere this runs.**
 To auto-request reviewers, set `PR_REVIEWERS` as comma-separated usernames (for example `alice,bob`).
 You can also set defaults in `src/github_agent/utils/reviewers.py`.
