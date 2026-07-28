@@ -6,7 +6,7 @@ from __future__ import annotations
 # never AI-translated).
 TARGET_LOCALES = (
     "ar-AE", "ar", "bg", "bn", "cs", "da", "de", "el", "es-MX", "es", "et", "fi",
-    "fr", "hi", "hr", "hu", "id", "is", "it", "ja", "ka", "ki", "km-KH", "ko",
+    "fr", "hi", "hr", "hu", "id", "is", "it", "ja", "ka", "kl", "km-KH", "ko",
     "lt", "lv", "mh", "mk-MK", "ms", "nl", "no", "pl", "pt-BR", "pt", "ro", "ru",
     "sk", "sl", "sq", "sr", "sv", "th", "tr", "vi", "zh-CN", "zh-HK",
 )
