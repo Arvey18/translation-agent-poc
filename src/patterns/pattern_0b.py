@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from branch_analyser_agent.tools.detect_changes import detect_translation_changes
+from tools.branch_analysis.detect_changes import detect_translation_changes
 
 
 def run_pattern_0b(
@@ -13,7 +13,7 @@ def run_pattern_0b(
 ) -> dict[str, Any]:
     """Pattern 0B: compare source_branch vs target_branch, detect whether any
     translation-related change exists. Detection only - no scenario classification
-    (that's what the real Branch Analyser flow, analyse_and_branch, does).
+    (that is handled by the separate analyse_and_branch tool).
     """
     detection = detect_translation_changes(local_repo_path, source_branch, target_branch, sample_limit)
     status = "changed" if detection["changed_translation_file_count"] else "no_changes"

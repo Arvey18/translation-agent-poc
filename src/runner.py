@@ -12,7 +12,7 @@ SRC_ROOT = Path(__file__).resolve().parent
 if str(SRC_ROOT) not in sys.path:
     sys.path.insert(0, str(SRC_ROOT))
 
-from github_agent.utils.reviewers import get_default_pr_reviewers
+from tools.git.utils.reviewers import get_default_pr_reviewers
 from patterns.pattern_0a import run_pattern_0a as pattern_0a
 from patterns.pattern_0b import run_pattern_0b as pattern_0b
 from patterns.pattern_0c import run_pattern_0c as pattern_0c
@@ -56,7 +56,7 @@ def run_pattern_0b() -> dict[str, Any]:
         sample_limit=sample_limit,
     )
     return {
-        "ok": True,
+        "ok": bool(read_result.get("ok")) and bool(detect_result.get("ok")),
         "pattern_0a": read_result,
         "pattern_0b": detect_result,
     }
@@ -87,7 +87,7 @@ def run_pattern_0c() -> dict[str, Any]:
         sample_limit=sample_limit,
     )
     return {
-        "ok": True,
+        "ok": bool(branch_pr_result.get("ok")),
         "pattern_0c": branch_pr_result,
     }
 
@@ -104,7 +104,7 @@ def run_pattern_0d() -> dict[str, Any]:
         sample_limit=sample_limit,
     )
     return {
-        "ok": True,
+        "ok": bool(dry_run_result.get("ok")),
         "pattern_0d": dry_run_result,
     }
 
@@ -121,7 +121,7 @@ def run_pattern_0e() -> dict[str, Any]:
         sample_limit=sample_limit,
     )
     return {
-        "ok": True,
+        "ok": bool(write_result.get("ok")),
         "pattern_0e": write_result,
     }
 
@@ -149,7 +149,7 @@ def run_pattern_0f() -> dict[str, Any]:
         sample_limit=sample_limit,
     )
     return {
-        "ok": True,
+        "ok": bool(delivery_result.get("ok")),
         "pattern_0f": delivery_result,
     }
 
@@ -157,7 +157,7 @@ def run_pattern_0f() -> dict[str, Any]:
 def main() -> None:
     # Load .env once, then dispatch selected workflow job.
     load_dotenv_if_present()
-    parser = argparse.ArgumentParser(description="Translation Agent POC - local job runner")
+    parser = argparse.ArgumentParser(description="Translation Automation Phase 0 - pattern runner")
     parser.add_argument(
         "--job",
         default="pattern-0a",
@@ -179,6 +179,8 @@ def main() -> None:
         result = run_pattern_0f()
 
     print(json.dumps(result, indent=2))
+    if not result.get("ok", False):
+        raise SystemExit(1)
 
 
 if __name__ == "__main__":

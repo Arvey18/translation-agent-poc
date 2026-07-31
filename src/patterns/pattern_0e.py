@@ -3,11 +3,11 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
-from branch_analyser_agent.tools.analyse_and_branch import analyse_and_branch, classify_new_keys
-from github_agent.tools.git_rollback import git_rollback
-from translator_agent.tools.deterministic_locales import generate_la_values
-from translator_agent.tools.translate_keys import translate_keys
-from translator_agent.tools.write_json_keys import write_json_keys
+from tools.branch_analysis.analyse_and_branch import analyse_and_branch, classify_new_keys
+from tools.git.git_rollback import git_rollback
+from tools.translation.deterministic_locales import generate_la_values
+from tools.translation.translate_keys import translate_keys
+from tools.translation.write_json_keys import write_json_keys
 
 
 def _locale_file_path(en_file_path: str, locale: str) -> str:
@@ -25,10 +25,9 @@ def generate_and_write_translations(
 ) -> dict[str, Any]:
     """Generate real translations for the detected new keys and write them into each
     component's existing per-locale files (46 real locales + la) on the current
-    branch. Deterministic pattern-layer helper (no LLM/ADK involved) - calls
-    translate_keys/generate_la_values/write_json_keys (Translator Agent's tools)
-    directly, the same way the real agent flow does, just without an LLM deciding
-    the sequence. Shared by Pattern 0E (write-only) and Pattern 0F (write + deliver).
+    branch. This deterministic helper calls translate_keys, generate_la_values,
+    and write_json_keys directly. Shared by Pattern 0E (write-only) and Pattern
+    0F (write + deliver).
 
     Re-runs classify_new_keys internally rather than taking new_keys_by_file as a
     parameter - there's no LLM in this path to hand data between calls anyway, and

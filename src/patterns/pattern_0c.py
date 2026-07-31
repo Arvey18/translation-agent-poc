@@ -5,13 +5,13 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from branch_analyser_agent.tools.analyse_and_branch import analyse_and_branch
-from github_agent.tools.git_commit import git_commit
-from github_agent.tools.git_pr import git_create_pr
-from github_agent.tools.git_push import git_push
-from github_agent.tools.git_status import git_status
-from github_agent.utils.git_common import build_git_auth, resolve_repo_for_gh
-from translator_agent.tools.generate_pr_body import render_pr_body as _generate_pr_body
+from tools.branch_analysis.analyse_and_branch import analyse_and_branch
+from tools.git.git_commit import git_commit
+from tools.git.git_pr import git_create_pr
+from tools.git.git_push import git_push
+from tools.git.git_status import git_status
+from tools.git.utils.git_common import build_git_auth, resolve_repo_for_gh
+from tools.translation.generate_pr_body import render_pr_body as _generate_pr_body
 
 
 def _manual_pr_curl(repo_for_gh: str, base_branch: str, feature_branch: str, pr_title: str, pr_body: str) -> str:
@@ -50,8 +50,8 @@ def _recovery_instructions(
 def _write_marker(repo_path: Path, branch: str) -> str:
     """Write a trivial placeholder file so there's something real to commit.
 
-    No Translator Agent exists yet, so there's no real translated content to write -
-    this proves the git delivery mechanism works on a properly detected/created branch.
+    This pattern deliberately writes no translated content; the marker proves the
+    git delivery mechanism works on a properly detected and created branch.
     """
     marker_path = repo_path / ".ai-translations-marker.txt"
     marker_path.write_text(
@@ -73,8 +73,7 @@ def run_pattern_0c(
 ) -> dict[str, Any]:
     """Pattern 0C: run the real analyser (detect/classify/create branch), then write
     a marker file, commit, push, and open a PR - proving the delivery mechanism works
-    on a properly detected branch. No real translation content yet (no Translator
-    Agent), so the marker stands in for it.
+    on a properly detected branch. The marker stands in for translated content.
     """
     repo_path = Path(local_repo_path).resolve()
 

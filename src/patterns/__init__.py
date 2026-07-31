@@ -1,1 +1,1 @@
-"""Pattern-level orchestration (composes github_agent.tools/*, no git logic of its own)."""
+"""Phase 0 smoke-test patterns composed from reusable tools."""

@@ -3,10 +3,10 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
-from github_agent.tools.git_checkout import git_checkout
-from github_agent.tools.git_clone import git_clone
-from github_agent.utils.git_common import build_git_auth
-from github_agent.tools.git_pull import git_pull
+from tools.git.git_checkout import git_checkout
+from tools.git.git_clone import git_clone
+from tools.git.git_pull import git_pull
+from tools.git.utils.git_common import build_git_auth
 from shared.translation_files import list_translation_files
 
 

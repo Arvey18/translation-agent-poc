@@ -3,7 +3,7 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-from github_agent.utils.git_common import GitAuth, run_git
+from tools.git.utils.git_common import GitAuth, run_git
 
 
 TRANSLATION_HINT = re.compile(r"(translation|translations|locale|locales|i18n|lang|message)", re.IGNORECASE)

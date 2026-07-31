@@ -2,9 +2,9 @@ from __future__ import annotations
 
 from typing import Any
 
-from branch_analyser_agent.tools.analyse_and_branch import classify_new_keys
-from translator_agent.tools.deterministic_locales import generate_la_values
-from translator_agent.tools.translate_keys import translate_keys
+from tools.branch_analysis.analyse_and_branch import classify_new_keys
+from tools.translation.deterministic_locales import generate_la_values
+from tools.translation.translate_keys import translate_keys
 
 
 def run_pattern_0d(

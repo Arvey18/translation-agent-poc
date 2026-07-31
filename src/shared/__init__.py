@@ -1,1 +1,1 @@
-"""Cross-agent shared domain logic (not owned by any single agent's tools/)."""
+"""Helpers shared across multiple Phase 0 tool domains."""
