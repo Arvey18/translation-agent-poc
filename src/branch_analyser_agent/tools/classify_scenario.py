@@ -57,16 +57,15 @@ def classify_scenario_with_ai(file_diffs: list[dict[str, Any]]) -> dict[str, Any
     deterministic detector before acting on it - this function never creates a branch
     or writes anything itself.
 
-    Uses GitHub Models (GITHUB_MODELS_TOKEN) - the same credential and endpoint as
-    Translator Agent's translate_keys, since MODEL_API_KEY (Gemini) has no usable
-    quota on this project's account.
+    Uses Groq through GROQ_API_KEY, the same provider used by Translator Agent's
+    translate_keys tool.
     """
-    token = os.getenv("GITHUB_MODELS_TOKEN", "").strip()
+    token = os.getenv("GROQ_API_KEY", "").strip()
     if not token:
-        raise ValueError("GITHUB_MODELS_TOKEN is required for AI scenario classification.")
+        raise ValueError("GROQ_API_KEY is required for AI scenario classification.")
 
-    base_url = os.getenv("GITHUB_MODELS_BASE_URL", "https://models.github.ai/inference").strip()
-    model = os.getenv("GITHUB_MODELS_MODEL", "openai/gpt-4o-mini").strip()
+    base_url = os.getenv("GROQ_BASE_URL", "https://api.groq.com/openai/v1").strip()
+    model = os.getenv("GROQ_MODEL", "openai/gpt-oss-120b").strip()
 
     client = OpenAI(base_url=base_url, api_key=token)
     payload = _summarize_for_prompt(file_diffs)

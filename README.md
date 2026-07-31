@@ -9,14 +9,14 @@ Local POC for a GitHub-focused ADK agent system that detects translation changes
 - `src/patterns/` - Pattern 0A/0B/0C/0D/0E/0F. 0A/0B are lightweight smoke checks; 0C calls the real Branch Analyser flow and delivers a real (marker-content) PR; 0D calls the same detection/classification plus a real translation preview (dry-run, no branch); 0E calls the real Branch Analyser flow (real branch, like 0C) then writes real translated content into each component's existing locale files - no commit, push, or PR; 0F combines 0E's real write with 0C's real commit/push/PR into one fully real, deterministic delivery path (no AI orchestration yet).
 - `src/github_agent/` - Git Agent: generic, domain-agnostic git/GitHub operations. Registers as `git_agent` in ADK, run standalone via `adk run github_agent` (folder name). Tools: clone, pull, checkout, create branch, status, diff, read file (raw text), commit, push, create PR, rollback. `write_json_keys` used to live here but moved to Translator Agent (see below).
 - `src/branch_analyser_agent/` - Branch Analyser: translation-specific change detection, key-level diff, scenario classification, and branch creation. The conductor/entry point for every run - delegates to Translator Agent and/or Git Agent as real ADK sub-agents rather than calling their tools itself.
-- `src/translator_agent/` - Translator: AI-generated translations for real locales, deterministic handling for the `la` test locale, and writing that content into the right files (`write_json_keys`). Own credential (GitHub Models). Delegates to Git Agent as a real ADK sub-agent once writing succeeds.
+- `src/translator_agent/` - Translator: AI-generated translations for real locales, deterministic handling for the `la` test locale, and writing that content into the right files (`write_json_keys`). Own credential (Groq). Delegates to Git Agent as a real ADK sub-agent once writing succeeds.
 - `src/adk_trigger.py` - runs Branch Analyser through ADK's real runtime (`InMemoryRunner`), the only way to exercise the actual agent-to-agent delegation - patterns can't, since they're plain Python tool composition with no LLM/ADK runtime involved.
 
 ## What this project does now
 
 ### Smoke-test patterns
 
-Patterns 0A/0B are pure detection, no AI involved. 0C/0D/0E/0F all go through the real `analyse_and_branch`/`classify_new_keys`, which now includes live AI scenario classification (gate 1, GitHub Models) ahead of the deterministic confirmation (gate 2).
+Patterns 0A/0B are pure detection, no AI involved. 0C/0D/0E/0F all go through the real `analyse_and_branch`/`classify_new_keys`, which includes live AI scenario classification (gate 1, Groq) ahead of the deterministic confirmation (gate 2).
 
 - **Pattern 0A** (`run_pattern_0a`): clone/open repo, fetch target branch, checkout detached `origin/<branch>`, list translation JSON files.
 - **Pattern 0B** (`run_pattern_0b`): compare `source_branch` vs `target_branch` (`test`/`dev` by default), detect whether any translation-related change exists (`status: "changed"` or `"no_changes"`). Detection only - no scenario classification (uses the same detection logic as the real Branch Analyser flow, `detect_translation_changes`).
@@ -47,7 +47,7 @@ Because an ADK agent instance can only have one parent, `git_agent` (needed as a
 
 Run via `python src/adk_trigger.py` or `scripts/run_adk_delegation.ps1` - constructs an ADK `InMemoryRunner` around `branch_analyser_agent` and drives it with `run_debug(verbose=True)` so the full delegation chain (every tool call and hand-off) is visible. Patterns can't exercise this at all, since they never touch ADK's runtime.
 
-**Currently blocked**: all three agents' own reasoning uses `ADK_MODEL` (`gemini-2.0-flash` by default), which needs `MODEL_API_KEY`/`GOOGLE_API_KEY` - and that Gemini project has zero usable quota (`limit: 0`, not a rate limit - a billing/plan issue), so no agent can currently complete even its first LLM turn. The delegation wiring itself is built and verified structurally (loads correctly via ADK's `AgentLoader`, correct separate sub-agent instances, no parent conflicts) but hasn't been exercised end-to-end live yet. Fix pending a working Gemini key; the tool-level calls (`translate_keys`, `classify_scenario_with_ai`) already avoid this entirely by using GitHub Models instead, but the agents' own model wasn't switched (would require ADK's LiteLLM integration, an extra `litellm` dependency not currently installed - deferred until a Gemini key is available).
+**Currently blocked**: all three agents' own reasoning uses `ADK_MODEL` (`gemini-2.0-flash` by default), which needs `MODEL_API_KEY`/`GOOGLE_API_KEY` - and that Gemini project has zero usable quota (`limit: 0`, not a rate limit - a billing/plan issue), so no agent can currently complete even its first LLM turn. The delegation wiring itself is built and verified structurally (loads correctly via ADK's `AgentLoader`, correct separate sub-agent instances, no parent conflicts) but hasn't been exercised end-to-end live yet. Fix pending a working Gemini key; the tool-level calls (`translate_keys`, `classify_scenario_with_ai`) avoid this by using Groq instead, but the agents' own model remains on ADK/Gemini.
 
 ### Real Branch Analyser flow (`analyse_and_branch` / `classify_new_keys`)
 
@@ -55,7 +55,7 @@ Run via `python src/adk_trigger.py` or `scripts/run_adk_delegation.ps1` - constr
 
 1. Clones/opens the repo, compares `test` vs `dev` for translation file changes.
 2. Runs a key-level diff (new/removed/modified keys) on every changed translation file.
-3. Classification is AI-led: `classify_scenario_with_ai` (gate 1) proposes a scenario from the key-level diff, using GitHub Models (`GITHUB_MODELS_TOKEN`) - the same credential and endpoint as Translator Agent's `translate_keys`, not Gemini/`MODEL_API_KEY`, since that key has no usable quota on this project's account. A deterministic rule (gate 2, `detect_new_keys_in_existing_component`) must still confirm it before anything acts on it.
+3. Classification is AI-led: `classify_scenario_with_ai` (gate 1) proposes a scenario from the key-level diff using Groq (`GROQ_API_KEY`) - the same credential and endpoint as Translator Agent's `translate_keys`, separate from Gemini/`MODEL_API_KEY`. A deterministic rule (gate 2, `detect_new_keys_in_existing_component`) must still confirm it before anything acts on it.
 4. Only one scenario has a deterministic detector today: **new keys added to a component's `en.json` file only, nothing else changed.** Anything else (renames, deletions, value changes, new components/languages, or changes spanning multiple components in one `dev` push) is reported as "scenario not detected" rather than guessed at.
 5. `analyse_and_branch` then creates a dedicated `ai-translations/...` branch from `dev` and **stops there** - no content is written, nothing is committed/pushed/PR'd (that's Pattern 0C/0F's job, or the real ADK delegation flow's). `classify_new_keys` alone (used by Pattern 0D) never touches git beyond fetching.
 
@@ -63,7 +63,7 @@ Run via `run_pattern_0c.ps1` (analysis + marker delivery) or `run_pattern_0d.ps1
 
 ### Translator Agent (`src/translator_agent/`)
 
-Own package, separate credential from everything else (`GITHUB_MODELS_TOKEN`, via GitHub Models - not Gemini). Four tools:
+Own package, with Groq (`GROQ_API_KEY`) used for translation generation rather than the ADK reasoning model. Four tools:
 
 - `translate_keys` - AI-generated translations for real locales (46, matching the actual locale files used in the real repo). Read-only: returns `{locale: {key: value}}`.
 - `generate_la_values` - deterministic, no AI: `la` is a test locale where every value equals its own key. Never goes through `translate_keys`.
@@ -99,7 +99,7 @@ cp .env.example .env
 
 `MODEL_API_KEY` (or `GOOGLE_API_KEY`) is required for every agent's own reasoning (`ADK_MODEL`) - both interactive `adk run` chat mode and the real ADK agent-to-agent delegation flow (`src/adk_trigger.py`) need it; it is not used by `analyse_and_branch`'s AI classification step. ADK's own model client reads `GOOGLE_API_KEY` specifically (a Google SDK convention it doesn't let this project rename) - `load_dotenv_if_present()` (`src/shared/config.py`) automatically bridges it from `MODEL_API_KEY` if `GOOGLE_API_KEY` isn't set, so you only need to set one of the two in `.env`.
 
-`GITHUB_MODELS_TOKEN` is used by both Translator Agent (`translate_keys`) and Branch Analyser's AI scenario classification (`classify_scenario_with_ai`) - a GitHub token with `models: read` permission, kept deliberately apart from `MODEL_API_KEY`/`GITHUB_TOKEN` so this pipeline doesn't depend on Gemini quota at all.
+`GROQ_API_KEY` is used by both Translator Agent (`translate_keys`) and Branch Analyser's AI scenario classification (`classify_scenario_with_ai`). It remains deliberately separate from `MODEL_API_KEY`/`GOOGLE_API_KEY` (ADK reasoning) and `GITHUB_TOKEN` (repository operations).
 
 Branch naming default format (used by 0C and by the real branch analyser flow):
 
@@ -129,7 +129,19 @@ If `Contents` is `Read-only`, 0C push will fail with `403 Permission denied`.
 3. **Permissions -> Repository permissions**, grant the set matching what you'll run (see above): `Contents: Read-only` + `Metadata: Read-only` for Pattern 0A only, or `Contents: Read and write` + `Pull requests: Read and write` + `Metadata: Read-only` for 0C/0E/0F (branch/commit/push/PR).
 4. Set an expiration, generate, then paste it into `.env` as `GITHUB_TOKEN=...` - it's only shown once.
 
-**Not the only personal credential**, though - `GITHUB_MODELS_TOKEN` (a separate GitHub token scoped to `models: read`, used for real translation/classification generation) and `MODEL_API_KEY`/`GOOGLE_API_KEY` (a personal Gemini credential, used for the agents' own reasoning) are also per-user and need to be generated individually by whoever runs this - `GITHUB_TOKEN` is just one of three.
+### Creating your `GROQ_API_KEY`
+
+1. Create or sign in to a GroqCloud account.
+2. Open `https://console.groq.com/keys`.
+3. Create an API key and copy it immediately.
+4. Add it to `.env` as `GROQ_API_KEY=...`.
+5. Keep the default `GROQ_MODEL` and `GROQ_BASE_URL` from `.env.example` unless
+   you intentionally want to test another supported model.
+
+Groq's free plan is suitable for development and workshop testing but has
+request and token limits.
+
+**Not the only personal credential**, though - `GROQ_API_KEY` (used for translation/classification generation) and `MODEL_API_KEY`/`GOOGLE_API_KEY` (a personal Gemini credential used for the agents' own reasoning) are also per-user and need to be generated individually by whoever runs this - `GITHUB_TOKEN` is just one of three.
 
 Not personal, safe to share as project config: `REPO_SOURCE`, `LOCAL_REPO_PATH`, branch names, `SAMPLE_LIMIT`, `PR_REVIEWERS`, and the rest of `.env`'s non-credential values.
 
@@ -166,7 +178,7 @@ Pattern 0D (translation dry-run, no branch):
 powershell -ExecutionPolicy Bypass -File ./scripts/run_pattern_0d.ps1
 ```
 
-Same detection/classification as 0C, but never creates a branch - if a scenario is confirmed, generates a real translation preview via Translator Agent (`GITHUB_MODELS_TOKEN`), grouped per detected file with the source `en` values, the 46 real translated locales, and the deterministic `la` locale, and reports it. Nothing is written, committed, or pushed.
+Same detection/classification as 0C, but never creates a branch - if a scenario is confirmed, generates a real translation preview via Translator Agent (`GROQ_API_KEY`), grouped per detected file with the source `en` values, the 46 real translated locales, and the deterministic `la` locale, and reports it. Nothing is written, committed, or pushed.
 
 Pattern 0E (real branch + real write, no commit/push/PR):
 
@@ -237,7 +249,7 @@ If Pattern 0A fails with `Invalid username or token` / `Authentication failed`, 
 
 If push succeeds but PR creation fails with `PR creation failed (403/404)`, the push and the PR API call use the same token but different permission scopes on a fine-grained PAT - push only needs `Contents: Read and write`, but opening a PR also needs `Pull requests: Read and write`.
 
-If `analyse_and_branch`'s AI classification step fails with a GitHub Models rate-limit error ("Too many requests"), that's `GITHUB_MODELS_TOKEN`'s account-level quota, shared with Translator Agent's `translate_keys` - not a code issue. It clears on its own after a short window; heavy testing of both the classifier and the translator in the same session can trip it.
+If `analyse_and_branch`'s AI classification step fails with a Groq rate-limit error, that quota is shared with Translator Agent's `translate_keys`. Wait for the quota window to reset before rerunning classification or translation.
 
 If `src/adk_trigger.py` (or `adk run <agent>`) fails with `429 RESOURCE_EXHAUSTED` and `limit: 0` for `gemini-2.0-flash`, that's a different credential than the one above - it's `MODEL_API_KEY`/`GOOGLE_API_KEY`'s Gemini project having zero usable quota (a billing/plan issue, not a rate limit that clears on its own). This blocks every agent's own reasoning, not just one tool call, since `ADK_MODEL` is shared across all three agents. See "Real ADK agent-to-agent delegation" above for the current status and the ADK LiteLLM alternative (not yet applied, pending a working Gemini key).
 

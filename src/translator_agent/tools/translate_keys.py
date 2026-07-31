@@ -30,8 +30,8 @@ def translate_keys(
 ) -> dict[str, dict[str, str]]:
     """Generate translations for each new English key across target locales.
 
-    Uses GitHub Models (GITHUB_MODELS_TOKEN) - a separate, narrowly-scoped credential
-    from MODEL_API_KEY, used only for translation generation.
+    Uses Groq through GROQ_API_KEY. This credential is separate from the model
+    credential used by ADK for agent reasoning.
 
     Read-only: returns an in-memory payload {locale: {key: translated_value}}.
     Never writes files itself - see write_json_keys for that.
@@ -41,12 +41,12 @@ def translate_keys(
 
     locales = target_locales or list(TARGET_LOCALES)
 
-    token = os.getenv("GITHUB_MODELS_TOKEN", "").strip()
+    token = os.getenv("GROQ_API_KEY", "").strip()
     if not token:
-        raise ValueError("GITHUB_MODELS_TOKEN is required for translation generation.")
+        raise ValueError("GROQ_API_KEY is required for translation generation.")
 
-    base_url = os.getenv("GITHUB_MODELS_BASE_URL", "https://models.github.ai/inference").strip()
-    model = os.getenv("GITHUB_MODELS_MODEL", "openai/gpt-4o-mini").strip()
+    base_url = os.getenv("GROQ_BASE_URL", "https://api.groq.com/openai/v1").strip()
+    model = os.getenv("GROQ_MODEL", "openai/gpt-oss-120b").strip()
 
     client = OpenAI(base_url=base_url, api_key=token)
 
