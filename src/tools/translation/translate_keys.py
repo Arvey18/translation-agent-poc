@@ -1,12 +1,11 @@
 from __future__ import annotations
 
 import json
-import os
 from typing import Any
 
-from openai import OpenAI
 from pydantic import BaseModel
 
+from shared.ai_provider import build_ai_client
 from tools.translation.utils.locales import TARGET_LOCALES
 
 
@@ -30,7 +29,7 @@ def translate_keys(
 ) -> dict[str, dict[str, str]]:
     """Generate translations for each new English key across target locales.
 
-    Uses Groq through GROQ_API_KEY.
+    Uses the configured AI gateway.
 
     Read-only: returns an in-memory payload {locale: {key: translated_value}}.
     Never writes files itself - see write_json_keys for that.
@@ -40,14 +39,7 @@ def translate_keys(
 
     locales = target_locales or list(TARGET_LOCALES)
 
-    token = os.getenv("GROQ_API_KEY", "").strip()
-    if not token:
-        raise ValueError("GROQ_API_KEY is required for translation generation.")
-
-    base_url = os.getenv("GROQ_BASE_URL", "https://api.groq.com/openai/v1").strip()
-    model = os.getenv("GROQ_MODEL", "openai/gpt-oss-120b").strip()
-
-    client = OpenAI(base_url=base_url, api_key=token)
+    client, model, provider = build_ai_client()
 
     schema_hint = (
         '{"keys": [{"key": "<key name>", "translations": '
@@ -56,6 +48,7 @@ def translate_keys(
     prompt = (
         "You are translating UI text keys from English into multiple target locales "
         "for a software product.\n\n"
+        f"Provider: {provider}\n\n"
         f"Target locale codes: {', '.join(locales)}\n\n"
         "English key/value pairs to translate (JSON):\n"
         f"{json.dumps(new_key_values)}\n\n"

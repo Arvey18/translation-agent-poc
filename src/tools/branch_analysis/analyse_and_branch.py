@@ -31,7 +31,7 @@ def classify_new_keys(
     (a no-op if it already exists at local_repo_path) before doing anything else.
 
     Classification is AI-led: the model proposes a scenario from the key-level diff
-    (via Groq, the same credential as translation generation), then a deterministic
+    (via the configured AI gateway, same credential path as translation generation), then a deterministic
     detector must confirm it before anything acts on it.
     """
     repo_source = os.getenv("REPO_SOURCE", "").strip()

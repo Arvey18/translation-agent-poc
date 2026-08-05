@@ -1,11 +1,11 @@
 from __future__ import annotations
 
 import json
-import os
 from typing import Any
 
-from openai import OpenAI
 from pydantic import BaseModel
+
+from shared.ai_provider import build_ai_client
 
 # All 9 known scenario types, described for the model.
 # Only NEW_KEYS_IN_EXISTING_COMPONENT has a deterministic validator today (see
@@ -57,17 +57,10 @@ def classify_scenario_with_ai(file_diffs: list[dict[str, Any]]) -> dict[str, Any
     deterministic detector before acting on it - this function never creates a branch
     or writes anything itself.
 
-    Uses Groq through GROQ_API_KEY, the same test provider used for translation
+    Uses the configured AI gateway, the same provider path used for translation
     generation.
     """
-    token = os.getenv("GROQ_API_KEY", "").strip()
-    if not token:
-        raise ValueError("GROQ_API_KEY is required for AI scenario classification.")
-
-    base_url = os.getenv("GROQ_BASE_URL", "https://api.groq.com/openai/v1").strip()
-    model = os.getenv("GROQ_MODEL", "openai/gpt-oss-120b").strip()
-
-    client = OpenAI(base_url=base_url, api_key=token)
+    client, model, provider = build_ai_client()
     payload = _summarize_for_prompt(file_diffs)
 
     schema_hint = (
@@ -77,6 +70,7 @@ def classify_scenario_with_ai(file_diffs: list[dict[str, Any]]) -> dict[str, Any
     )
     prompt = (
         "You classify a translation repository change into exactly one scenario type.\n\n"
+        f"Provider: {provider}\n\n"
         f"Known scenario types:\n{SCENARIO_DESCRIPTIONS}\n\n"
         "Per-file key-level diff summary (JSON):\n"
         f"{json.dumps(payload)}\n\n"

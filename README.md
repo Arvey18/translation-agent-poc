@@ -87,7 +87,7 @@ Fill in `.env` with your own credentials and repository settings. Never commit
 ### Credentials
 
 - `GITHUB_TOKEN`: repository access, branch push, and PR creation.
-- `GROQ_API_KEY`: AI scenario classification and translation generation.
+- `AI_GATEWAY_API_KEY`: AI scenario classification and translation generation.
 
 For a read-only 0A test, a fine-grained GitHub token needs:
 
@@ -103,17 +103,14 @@ For 0C or 0F delivery, it needs:
 Create tokens from GitHub Settings -> Developer settings -> Personal access
 tokens. Restrict repository access and set an expiration.
 
-### Creating your Groq API key
+### Configuring AI access
 
-1. Create or sign in to a GroqCloud account.
-2. Open `https://console.groq.com/keys`.
-3. Create an API key and copy it immediately.
-4. Add it to `.env` as `GROQ_API_KEY=...`.
-5. Keep the default `GROQ_MODEL` and `GROQ_BASE_URL` from `.env.example` unless
-   you intentionally want to test another supported model.
+This project uses the DHL OpenAI-compatible gateway:
 
-Groq's free plan has request and token limits. It is suitable for this Phase 0
-workshop and testing, but production usage may require a paid plan.
+1. Set `AI_GATEWAY_API_KEY` from your gateway credential.
+2. Set `AI_GATEWAY_ENDPOINT` (for example `https://apihub-sandbox.dhl.com/genai-test`).
+3. Set `AI_GATEWAY_DEPLOYMENT` (for example `gpt-5.6-luna-2026-07-09-eudz`).
+4. Keep `AI_GATEWAY_API_VERSION=2024-10-21` unless your gateway requires another version.
 
 ## Run patterns
 
@@ -145,5 +142,5 @@ confirm repository access.
 If pushing succeeds but PR creation returns 403 or 404, ensure the token also has
 Pull requests: Read and write.
 
-If Groq reports a rate limit, wait for the account quota window to reset before
+If the AI gateway reports a rate limit, wait for the account quota window to reset before
 rerunning classification or translation.
